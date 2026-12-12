@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-11
+
+### Changed
+- **New look: your org as a transit map.** Reporting lines are drawn like subway lines, at right angles and 45-degree turns. Managers are interchange stations (white with a black ring), the people who report to them are stops along the line, and every department runs on its own coloured line with a lettered bullet. Spans that are too wide get a red ring and a "WIDE" tag, like a crowded station; spans that are too narrow get a dashed amber ring and a "NARROW" tag. Red and amber are kept for these alerts, so no department line uses them.
+- A white map with bold line colours in light mode and a night map on charcoal in dark mode, a black signage header, and the Rethink Sans typeface throughout (bundled with the app, so it still makes no network requests).
+- The map is far more compact: each manager's individual contributors are stacked as stops under them instead of spread out in one long row, so the 40-person sample fits on one screen at a readable size. Large orgs that still don't fit open at the top of the map at a readable zoom instead of shrinking to unreadable text.
+- New start screen: a short explanation with a preview of the map, and "Choose a CSV file" and "Try the sample company" side by side.
+- The header now shows the three steps (Load roster, Match columns, Explore) as stations on a line, so you always know where you are. Export, import and reset moved into one **Session** menu.
+- Column matching explains each field, marks required fields that are still missing, and the default option now reads "Not in my file".
+- On phones the map comes first and the settings and analytics follow it, instead of the other way round.
+- Larger, clearer controls: every button is at least 44 pixels tall, with icons for zoom, fit, expand, collapse and export.
+- The span histogram shades the healthy range, and data issues explain that Spanscope repaired them so the map still draws.
+- Confirmation messages after exporting a session, an image or the flagged-managers file.
+- New app icon and logo to match.
+- The sample company's CFO is renamed Priya Nathan; the sample is otherwise unchanged.
+
+### Added
+- **Line key.** The sidebar lists every department as a line, with its headcount, average span and any wide or narrow managers. Select a line to pick out its people on the map and in the list.
+- **Route strip.** When you search for someone or jump to a flagged manager, a strip above the map shows their reporting chain from the top of the org, drawn as stations on each department's line. Select any station on the route to jump to it.
+- Keyboard shortcuts on the map: <kbd>/</kbd> to search, <kbd>F</kbd> to fit, <kbd>+</kbd> and <kbd>-</kbd> to zoom. Search now says so when nobody matches.
+- `THIRD-PARTY-NOTICES.md` with the font's licence and checksums.
+
 ## [1.3.1] - 2026-12-02
 
 ### Security
@@ -65,7 +87,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Opt-in local session saving (IndexedDB), reset-all-data, offline-capable PWA, light/dark mode, keyboard accessibility.
 - Strict production Content-Security-Policy (`connect-src 'self'`) and GitHub Pages deployment via GitHub Actions.
 
-[Unreleased]: https://github.com/lance6x5/org-span-visualizer/compare/v1.3.1...HEAD
+[Unreleased]: https://github.com/lance6x5/org-span-visualizer/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/lance6x5/org-span-visualizer/compare/v1.3.1...v1.4.0
 [1.3.1]: https://github.com/lance6x5/org-span-visualizer/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/lance6x5/org-span-visualizer/compare/v1.2.1...v1.3.0
 [1.2.1]: https://github.com/lance6x5/org-span-visualizer/compare/v1.2.0...v1.2.1

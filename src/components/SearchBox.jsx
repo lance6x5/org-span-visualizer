@@ -1,7 +1,9 @@
 import React, { useMemo, useState } from 'react';
+import Icon from './Icon.jsx';
+import { lineFor } from '../lib/lines.js';
 
 /** Combobox-style search over name, title, id, and department. */
-export default function SearchBox({ people, onSelect }) {
+export default function SearchBox({ people, onSelect, byKey }) {
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
@@ -32,24 +34,28 @@ export default function SearchBox({ people, onSelect }) {
       e.preventDefault();
       if (results[active]) choose(results[active]);
     } else if (e.key === 'Escape') {
-      setOpen(false);
+      if (open) setOpen(false);
+      else setQ('');
     }
   };
 
   const showList = open && results.length > 0;
+  const noMatch = open && q.trim() && results.length === 0;
   return (
     <div className="search" onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setOpen(false)}>
       <label htmlFor="search-input" className="sr-only">Find a person</label>
+      <Icon name="search" />
       <input
         id="search-input"
         type="search"
-        placeholder="Find a person (name, title, ID, department)…"
+        placeholder="Find a person: name, title, ID…"
         value={q}
         role="combobox"
         aria-expanded={showList}
         aria-controls="search-results"
         aria-autocomplete="list"
         aria-activedescendant={showList ? `sr-${active}` : undefined}
+        aria-keyshortcuts="/"
         autoComplete="off"
         onChange={(e) => {
           setQ(e.target.value);
@@ -59,19 +65,27 @@ export default function SearchBox({ people, onSelect }) {
         onFocus={() => setOpen(true)}
         onKeyDown={onKeyDown}
       />
+      <kbd aria-hidden="true">/</kbd>
       {showList && (
         <ul id="search-results" role="listbox" aria-label="Matching people">
-          {results.map((p, i) => (
-            <li key={p.id} role="presentation">
-              <button type="button" id={`sr-${i}`} role="option" aria-selected={i === active} tabIndex={-1} onMouseDown={(e) => e.preventDefault()} onClick={() => choose(p)}>
-                <strong>{p.name}</strong>
-                <span>{[p.title, p.department, p.id].filter(Boolean).join(' · ')}</span>
-              </button>
-            </li>
-          ))}
+          {results.map((p, i) => {
+            const line = lineFor(byKey, p.department);
+            return (
+              <li key={p.id} role="presentation">
+                <button type="button" id={`sr-${i}`} role="option" aria-selected={i === active} tabIndex={-1} onMouseDown={(e) => e.preventDefault()} onClick={() => choose(p)}>
+                  <span className={`line-bullet sm s-${line.slot}`} aria-hidden="true">{line.code}</span>
+                  <span className="who">
+                    <strong>{p.name}</strong>
+                    <span>{[p.title, p.department, p.id].filter(Boolean).join(' · ')}</span>
+                  </span>
+                </button>
+              </li>
+            );
+          })}
         </ul>
       )}
-      {q.trim() && results.length === 0 && <p className="sr-only" role="status">No matches</p>}
+      {noMatch && <p className="none">Nobody matches “{q.trim()}”. Try part of a name, a job title or an employee ID.</p>}
+      <p className="sr-only" role="status">{noMatch ? 'No matches' : showList ? `${results.length} matches` : ''}</p>
     </div>
   );
 }

@@ -8,23 +8,33 @@ import { fileURLToPath } from 'node:url';
 const OUT = fileURLToPath(new URL('../public/', import.meta.url));
 
 // ---- Brand geometry (512 x 512 design grid) ----
-const BG_FROM = '#7b5cff';
-const BG_TO = '#4a2bc2';
+// Signage-black tile; three department lines leave one interchange station
+// (white capsule with a black ring), drawn at 90 and 45 degrees like a transit map.
+const BG_FROM = '#121212';
+const BG_TO = '#121212';
 const WHITE = '#ffffff';
-const NODE_COLORS = ['#3fb950', '#f2b134', '#ff6b61']; // healthy / narrow / wide
-const LENS = { cx: 232, cy: 232, r: 140, w: 32 };
-const HANDLE = { x1: 342, y1: 342, x2: 420, y2: 420, w: 52 };
-const TOP = { cx: 232, cy: 170, r: 28 };
-const KIDS = [160, 232, 304].map((cx) => ({ cx, cy: 282, r: 22 }));
-const LINK_W = 14;
+const INK = '#121212';
+const LINE_COLORS = ['#6b9bff', '#2fb866', '#f0609e'];
+const LINE_W = 44;
+const STATION = { x1: 186, y1: 150, x2: 326, y2: 150 };
 
 function shapes() {
   const s = [];
-  for (const k of KIDS) s.push({ t: 'seg', x1: TOP.cx, y1: TOP.cy, x2: k.cx, y2: k.cy, w: LINK_W, c: WHITE });
-  s.push({ t: 'circle', ...TOP, c: WHITE });
-  KIDS.forEach((k, i) => s.push({ t: 'circle', ...k, c: NODE_COLORS[i] }));
-  s.push({ t: 'ring', ...LENS, c: WHITE });
-  s.push({ t: 'seg', ...HANDLE, c: WHITE });
+  const seg = (x1, y1, x2, y2, w, c) => s.push({ t: 'seg', x1, y1, x2, y2, w, c });
+  // left line: down, 45-degree turn, down
+  seg(206, 150, 206, 262, LINE_W, LINE_COLORS[0]);
+  seg(206, 262, 136, 332, LINE_W, LINE_COLORS[0]);
+  seg(136, 332, 136, 420, LINE_W, LINE_COLORS[0]);
+  // centre line: straight down
+  seg(256, 150, 256, 420, LINE_W, LINE_COLORS[1]);
+  // right line: mirror of the left
+  seg(306, 150, 306, 262, LINE_W, LINE_COLORS[2]);
+  seg(306, 262, 376, 332, LINE_W, LINE_COLORS[2]);
+  seg(376, 332, 376, 420, LINE_W, LINE_COLORS[2]);
+  // interchange station: white capsule, black ring, white centre
+  seg(STATION.x1, STATION.y1, STATION.x2, STATION.y2, 112, WHITE);
+  seg(STATION.x1, STATION.y1, STATION.x2, STATION.y2, 84, INK);
+  seg(STATION.x1, STATION.y1, STATION.x2, STATION.y2, 52, WHITE);
   return s;
 }
 
@@ -46,7 +56,7 @@ function svgMark({ rounded, transform }) {
 
 // Maskable: full-bleed background, artwork scaled into the 80% safe zone.
 const MASK_SCALE = 0.7;
-const MASK_C = 261; // visual centre of the artwork
+const MASK_C = 280; // visual centre of the artwork
 const maskT = `translate(${256 - MASK_C * MASK_SCALE} ${256 - MASK_C * MASK_SCALE}) scale(${MASK_SCALE})`;
 
 const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">\n  ${svgMark({ rounded: true })}\n</svg>\n`;
@@ -56,8 +66,8 @@ const maskSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">\
 const logoSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1840 512" role="img" aria-label="Spanscope">
   <title>Spanscope</title>
   <style>
-    .wm { fill: #2e1f80; font: 700 250px system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
-    @media (prefers-color-scheme: dark) { .wm { fill: #e4dcff; } }
+    .wm { fill: #121212; font: 700 250px 'Rethink Sans', system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+    @media (prefers-color-scheme: dark) { .wm { fill: #f1f1ee; } }
   </style>
   ${svgMark({ rounded: true })}
   <text class="wm" x="576" y="344" textLength="1230" lengthAdjust="spacingAndGlyphs">Spanscope</text>

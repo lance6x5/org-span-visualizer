@@ -43,7 +43,7 @@ export default defineConfig({
         name: 'Spanscope: Org Span-of-Control Analyzer',
         short_name: 'Spanscope',
         description: 'Spanscope: see every span of control at a glance. Interactive org chart that flags spans that are too wide or too narrow. Your file never leaves this browser.',
-        theme_color: '#5b3fd6',
+        theme_color: '#121212',
         background_color: '#ffffff',
         display: 'standalone',
         start_url: '/org-span-visualizer/',
@@ -56,7 +56,7 @@ export default defineConfig({
         ]
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}']
+        globPatterns: ['**/*.{js,css,html,svg,png,webmanifest,woff2}']
       }
     })
   ],

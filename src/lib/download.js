@@ -22,39 +22,48 @@ export function downloadText(text, fileName, mime = 'text/plain') {
 function themeVars() {
   const cs = getComputedStyle(document.documentElement);
   const v = (name) => cs.getPropertyValue(name).trim();
+  const slots = [0, 1, 2, 3, 4, 5, 6, 7, 'none'];
   return {
-    bg: v('--bg'),
-    surface: v('--surface'),
-    text: v('--text'),
+    map: v('--map'),
+    ink: v('--ink'),
     muted: v('--muted'),
-    border: v('--border'),
-    link: v('--link-line'),
-    healthy: v('--healthy'),
-    healthyBg: v('--healthy-bg'),
-    narrow: v('--narrow'),
-    narrowBg: v('--narrow-bg'),
+    ground: v('--ground'),
+    stationFill: v('--station-fill'),
+    stationRing: v('--station-ring'),
     wide: v('--wide'),
-    wideBg: v('--wide-bg'),
-    focus: v('--accent')
+    wideChip: v('--wide-chip'),
+    wideChipInk: v('--wide-chip-ink'),
+    narrowRing: v('--narrow-ring'),
+    narrowChip: v('--narrow-chip'),
+    narrowChipInk: v('--narrow-chip-ink'),
+    accent: v('--accent'),
+    accentTint: v('--accent-tint'),
+    lines: slots.map((s) => [s, v(`--line-${s}`), v(`--bt-${s}`)])
   };
 }
 
-/** Standalone stylesheet embedded into exported SVGs (CSS vars resolved to literal colors). */
+/** Standalone stylesheet embedded into exported SVGs (CSS vars resolved to literal colours). */
 function exportCss(t) {
+  const lineRules = t.lines.map(([s, c, bt]) => `.ln-${s}{stroke:${c}} .bf-${s}{fill:${c}} .bt-${s}{fill:${bt}}`).join('\n  ');
   return `
-  .link{fill:none;stroke:${t.link};stroke-width:1.5}
-  .node-box{fill:${t.surface};stroke:${t.border};stroke-width:1.5}
-  .node.healthy .node-box{fill:${t.healthyBg};stroke:${t.healthy};stroke-width:2.5}
-  .node.narrow .node-box{fill:${t.narrowBg};stroke:${t.narrow};stroke-width:2.5}
-  .node.wide .node-box{fill:${t.wideBg};stroke:${t.wide};stroke-width:2.5}
-  .node.virtual .node-box{stroke-dasharray:4 3}
-  .node.highlight .node-box{stroke:${t.focus};stroke-width:4}
-  .node-stripe.healthy{fill:${t.healthy}} .node-stripe.narrow{fill:${t.narrow}} .node-stripe.wide{fill:${t.wide}}
-  text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;fill:${t.text}}
-  .node-name{font-size:13px;font-weight:600}
-  .node-title,.node-meta{font-size:11px;fill:${t.muted}}
-  .node-toggle circle{fill:${t.surface};stroke:${t.muted}}
-  .node-toggle text{font-size:12px;font-weight:700;fill:${t.text}}
+  text{font-family:'Rethink Sans',system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;fill:${t.ink}}
+  .casing{fill:none;stroke:${t.map};stroke-width:10;stroke-linejoin:round;stroke-linecap:round}
+  .ln{fill:none;stroke-width:5;stroke-linejoin:round;stroke-linecap:round}
+  .ln.dashed,.casing.dashed{stroke-dasharray:2 7} .ln.dashed{stroke-width:4}
+  ${lineRules}
+  .hit{fill:transparent}
+  .highlight .hit{fill:${t.accentTint};stroke:${t.accent};stroke-width:2}
+  .interchange{fill:${t.stationFill};stroke:${t.stationRing};stroke-width:3.5}
+  .interchange.virtual{stroke-dasharray:4 3}
+  .halo{fill:none;stroke-width:3} .halo.wide{stroke:${t.wide}} .halo.narrow{stroke:${t.narrowRing};stroke-dasharray:4 3}
+  .station-name{font-size:14px;font-weight:700}
+  .station-title,.stop-title,.station-meta{font-size:11.5px;fill:${t.muted}} .station-meta{font-weight:600}
+  .stop-name{font-size:13px;font-weight:700}
+  .bullet-code{font-size:8px;font-weight:700}
+  .chip.wide{fill:${t.wideChip}} .chip.narrow{fill:${t.narrowChip}}
+  .chip-text{font-size:9.5px;font-weight:700;letter-spacing:.04em} .chip-text.wide{fill:${t.wideChipInk}} .chip-text.narrow{fill:${t.narrowChipInk}}
+  .more rect{fill:${t.ground};stroke:${t.ink};stroke-width:2} .more text{font-size:11px;font-weight:700}
+  .dim{opacity:.16}
   `;
 }
 
@@ -73,13 +82,14 @@ export function chartToSvgString(svgEl) {
   clone.removeAttribute('style');
   // Strip interactive-only attributes
   clone.querySelectorAll('[tabindex]').forEach((el) => el.removeAttribute('tabindex'));
+  clone.querySelectorAll('[role],[aria-label],[aria-expanded]').forEach((el) => ['role', 'aria-label', 'aria-expanded'].forEach((a) => el.removeAttribute(a)));
   const style = document.createElementNS('http://www.w3.org/2000/svg', 'style');
   style.textContent = exportCss(t);
   clone.insertBefore(style, clone.firstChild);
   const bg = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
   bg.setAttribute('width', '100%');
   bg.setAttribute('height', '100%');
-  bg.setAttribute('fill', t.bg || '#ffffff');
+  bg.setAttribute('fill', t.map || '#ffffff');
   clone.insertBefore(bg, style.nextSibling);
   return { svg: new XMLSerializer().serializeToString(clone), width, height };
 }

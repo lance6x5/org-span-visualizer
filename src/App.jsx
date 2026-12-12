@@ -5,8 +5,11 @@ import TreeView from './components/TreeView.jsx';
 import ListView from './components/ListView.jsx';
 import SearchBox from './components/SearchBox.jsx';
 import ConfirmDialog from './components/ConfirmDialog.jsx';
-import { SettingsPanel, AnalyticsPanel, IssuesPanel } from './components/Panels.jsx';
+import { SettingsPanel, AnalyticsPanel, IssuesPanel, LineKeyPanel } from './components/Panels.jsx';
+import RouteStrip from './components/RouteStrip.jsx';
+import Icon, { Mark } from './components/Icon.jsx';
 import { analyzeRoster, walk, pathTo, DEFAULT_SETTINGS } from './lib/org.js';
+import { assignLines, routeTo } from './lib/lines.js';
 import { parseCsvText, guessMapping, missingRequired } from './lib/csv.js';
 import { makeSession, parseSessionJson, sanitizeSettings } from './lib/session.js';
 import { loadPrefs, savePrefs, saveSession, loadSession, clearSession, resetAllStorage } from './lib/storage.js';
@@ -44,9 +47,11 @@ export default function App() {
   const [uploadError, setUploadError] = useState('');
   const [toast, setToast] = useState('');
   const [confirmReset, setConfirmReset] = useState(false);
+  const [activeLine, setActiveLine] = useState(null); // department key highlighted from the line key
   const svgRef = useRef(null);
   const treeApi = useRef(null);
   const jsonInput = useRef(null);
+  const sessionMenu = useRef(null);
 
   const notify = useCallback((msg) => setToast(msg), []);
   useEffect(() => {
@@ -59,6 +64,13 @@ export default function App() {
   const analysis = useMemo(() => (source && mapping ? analyzeRoster(source.rows, mapping, settings) : null), [source, mapping, settings]);
   const tree = analysis && analysis.tree;
   const people = useMemo(() => (tree ? [...walk(tree)].filter((n) => !n.virtual) : []), [tree]);
+  const { lines, byKey } = useMemo(() => assignLines(tree), [tree]);
+  const routeStops = useMemo(() => (tree && focus ? routeTo(tree, focus.id, byKey) : []), [tree, focus, byKey]);
+
+  // A highlighted line that no longer exists (new data) is dropped.
+  useEffect(() => {
+    if (activeLine != null && !byKey.has(activeLine)) setActiveLine(null);
+  }, [byKey, activeLine]);
 
   // Persist non-sensitive preferences
   useEffect(() => savePrefs({ settings, saveLocally }), [settings, saveLocally]);
@@ -186,6 +198,7 @@ export default function App() {
     if (!source || !mapping) return notify('Nothing to export yet.');
     const s = makeSession({ fileName: source.fileName, headers: source.headers, rows: source.rows, mapping, settings });
     downloadText(JSON.stringify(s, null, 2), 'spanscope-session.json', 'application/json');
+    notify('Session saved as spanscope-session.json. Import it later to pick up where you left off.');
   };
 
   const doReset = async () => {
@@ -196,6 +209,7 @@ export default function App() {
     setDraftMapping(null);
     setCollapsed(new Set());
     setFocus(null);
+    setActiveLine(null);
     setSettings({ ...DEFAULT_SETTINGS });
     setSaveLocally(false);
     setUploadError('');
@@ -208,6 +222,7 @@ export default function App() {
     try {
       if (kind === 'svg') exportSvg(svgRef.current);
       else await exportPng(svgRef.current);
+      notify(`Downloaded the current map view as spanscope-org-chart.${kind}.`);
     } catch (err) {
       notify(`Export failed: ${err.message}`);
     }
@@ -219,11 +234,37 @@ export default function App() {
   if (route === 'map' && source && draftMapping) view = 'map';
   else if ((route === 'chart' || route === 'list') && hasChart) view = route;
 
-  const navLink = (r, label, enabled = true) => (
-    <a href={`#/${r}`} aria-current={view === (r || 'upload') ? 'page' : undefined} aria-disabled={!enabled || undefined}>
-      {label}
-    </a>
-  );
+  // Keyboard shortcuts on the map and list: "/" search, "f" fit, "+"/"-" zoom.
+  useEffect(() => {
+    if (view !== 'chart' && view !== 'list') return undefined;
+    const onKey = (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
+      const t = e.target;
+      if (t && (t.isContentEditable || /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName))) return;
+      if (document.querySelector('dialog[open]')) return;
+      if (e.key === '/') {
+        e.preventDefault();
+        document.getElementById('search-input')?.focus();
+      } else if (view === 'chart' && treeApi.current) {
+        if (e.key === 'f' || e.key === 'F') treeApi.current.fit();
+        else if (e.key === '+' || e.key === '=') treeApi.current.zoomBy(1.25);
+        else if (e.key === '-' || e.key === '_') treeApi.current.zoomBy(0.8);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [view]);
+
+  const steps = [
+    { r: '', label: 'Load roster', on: true, views: ['upload'] },
+    { r: 'map', label: 'Match columns', on: !!source, views: ['map'] },
+    { r: 'chart', label: 'Explore', on: hasChart, views: ['chart', 'list'] }
+  ];
+  const currentStep = steps.findIndex((s) => s.views.includes(view));
+
+  const closeSessionMenu = () => {
+    if (sessionMenu.current) sessionMenu.current.open = false;
+  };
 
   return (
     <>
@@ -231,22 +272,46 @@ export default function App() {
         Skip to content
       </a>
       <header className="app-header">
-        <div className="brand">
-          <img src={`${import.meta.env.BASE_URL}icon.svg`} alt="" width="32" height="32" />
-          <div>
+        <a className="brand" href="#/" aria-label="Spanscope, start page">
+          <Mark />
+          <span>
             <h1>Spanscope</h1>
             <p className="tagline">See every span of control at a glance</p>
-          </div>
-        </div>
-        <nav className="nav" aria-label="Main">
-          {navLink('', 'Upload')}
-          {navLink('map', 'Map columns', !!source)}
-          {navLink('chart', 'Chart', hasChart)}
-          {navLink('list', 'List', hasChart)}
+          </span>
+        </a>
+        <nav className="steps" aria-label="Steps">
+          <ol>
+            {steps.map((s, i) => (
+              <li key={s.r} className={i < currentStep ? 'done' : undefined}>
+                <a href={`#/${s.r}`} aria-current={i === currentStep ? 'page' : undefined} aria-disabled={!s.on || undefined} tabIndex={s.on ? undefined : -1}>
+                  <span className="dot" aria-hidden="true" />
+                  {s.label}
+                </a>
+              </li>
+            ))}
+          </ol>
         </nav>
-        <div className="row">
-          <button type="button" className="btn-small" onClick={exportJson} disabled={!hasChart}>Export JSON</button>
-          <button type="button" className="btn-small" onClick={() => jsonInput.current.click()}>Import JSON</button>
+        <div className="header-actions">
+          <details className="menu" ref={sessionMenu}>
+            <summary className="btn" aria-label="Session: export, import or reset">
+              <Icon name="session" />
+              <span>Session</span>
+              <Icon name="chevron" className="chev" />
+            </summary>
+            <div className="menu-panel">
+              <button type="button" onClick={() => { closeSessionMenu(); exportJson(); }} disabled={!hasChart}>
+                <Icon name="download" /> Export session (JSON)
+              </button>
+              <button type="button" onClick={() => { closeSessionMenu(); jsonInput.current.click(); }}>
+                <Icon name="upload" /> Import session (JSON)
+              </button>
+              <hr />
+              <button type="button" className="danger" onClick={() => { closeSessionMenu(); setConfirmReset(true); }}>
+                <Icon name="trash" /> Reset all data…
+              </button>
+              <p>A session file holds the roster, column matches and span rules, so you can pick up where you left off.</p>
+            </div>
+          </details>
           <input
             ref={jsonInput}
             type="file"
@@ -260,17 +325,14 @@ export default function App() {
               if (f) handleImportJson(await f.text());
             }}
           />
-          <button type="button" className="btn-small btn-danger" onClick={() => setConfirmReset(true)}>Reset all data</button>
           <FeedbackMenu />
         </div>
       </header>
-      <div className="privacy-banner" role="note">
-        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
-          <path d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5Zm-3 8V7a3 3 0 1 1 6 0v3H9Z" />
-        </svg>
+      <div className="privacy" role="note">
+        <Icon name="lock" />
         <span>
           <strong>Your file never leaves this browser.</strong> No network calls are made after the page loads.{' '}
-          {saveLocally ? 'Session saving is ON (this browser only).' : 'Nothing is saved unless you turn on “Save session locally”.'}
+          {saveLocally ? <span className="on">Session saving is on (this browser only).</span> : 'Nothing is saved unless you turn on “Save session locally”.'}
         </span>
       </div>
 
@@ -287,60 +349,71 @@ export default function App() {
         )}
         {(view === 'chart' || view === 'list') && (
           <>
-            <aside className="sidebar" aria-label="Settings and analytics">
+            <aside className="sidebar" aria-label="Span rules, lines and analytics">
               <SettingsPanel settings={settings} onChange={setSettings} saveLocally={saveLocally} onToggleSave={toggleSave} />
-              <AnalyticsPanel analytics={analysis.analytics} settings={settings} onJump={jumpTo} notify={notify} />
+              <LineKeyPanel lines={lines} active={activeLine} onSelect={setActiveLine} />
+              <AnalyticsPanel analytics={analysis.analytics} settings={settings} onJump={jumpTo} notify={notify} byKey={byKey} />
               <IssuesPanel issues={analysis.issues} onJump={jumpTo} />
             </aside>
-            <section className="main" aria-label={view === 'chart' ? 'Org chart' : 'Org list'}>
+            <section className="main" aria-label={view === 'chart' ? 'Org map' : 'Org list'}>
               <div className="toolbar">
-                <SearchBox people={people} onSelect={jumpTo} />
+                <SearchBox people={people} onSelect={jumpTo} byKey={byKey} />
                 <div className="view-toggle" role="group" aria-label="View">
-                  <a href="#/chart" aria-current={view === 'chart' ? 'page' : undefined}>Tree</a>
-                  <a href="#/list" aria-current={view === 'list' ? 'page' : undefined}>List</a>
+                  <a href="#/chart" aria-current={view === 'chart' ? 'page' : undefined}><Icon name="tree" />Map</a>
+                  <a href="#/list" aria-current={view === 'list' ? 'page' : undefined}><Icon name="list" />List</a>
                 </div>
               </div>
               <div className="toolbar">
                 {view === 'chart' && (
-                  <div className="group" role="group" aria-label="Zoom">
-                    <button type="button" className="btn-small" onClick={() => treeApi.current.zoomBy(1.25)} aria-label="Zoom in">+</button>
-                    <button type="button" className="btn-small" onClick={() => treeApi.current.zoomBy(0.8)} aria-label="Zoom out">−</button>
-                    <button type="button" className="btn-small" onClick={() => treeApi.current.fit()}>Fit</button>
+                  <div className="btn-group" role="group" aria-label="Zoom">
+                    <button type="button" className="icon-btn" onClick={() => treeApi.current.zoomBy(0.8)} aria-label="Zoom out" title="Zoom out (−)"><Icon name="minus" /></button>
+                    <button type="button" className="icon-btn" onClick={() => treeApi.current.zoomBy(1.25)} aria-label="Zoom in" title="Zoom in (+)"><Icon name="plus" /></button>
+                    <button type="button" onClick={() => treeApi.current.fit()} title="Fit the map to the window (F)"><Icon name="fit" />Fit</button>
                   </div>
                 )}
-                <div className="group">
-                  <button type="button" className="btn-small" onClick={expandAll}>Expand all</button>
-                  <button type="button" className="btn-small" onClick={collapseAll}>Collapse all</button>
+                <div className="btn-group" role="group" aria-label="Expand or collapse">
+                  <button type="button" onClick={expandAll}><Icon name="expand" />Expand all</button>
+                  <button type="button" onClick={collapseAll}><Icon name="collapse" />Collapse all</button>
                 </div>
                 {view === 'chart' && (
-                  <div className="group" role="group" aria-label="Export chart">
-                    <button type="button" className="btn-small" onClick={() => onExportImage('png')}>Export PNG</button>
-                    <button type="button" className="btn-small" onClick={() => onExportImage('svg')}>Export SVG</button>
+                  <div className="btn-group" role="group" aria-label="Export the map as an image">
+                    <button type="button" onClick={() => onExportImage('png')} title="Download the current view as a PNG image"><Icon name="image" />PNG</button>
+                    <button type="button" onClick={() => onExportImage('svg')} title="Download the current view as an SVG drawing"><Icon name="file" />SVG</button>
                   </div>
                 )}
-                <span className="muted small">{source.fileName} · {analysis.analytics.headcount} people</span>
+                <span className="spacer" />
+                <span className="file-meta">{source.fileName} · {analysis.analytics.headcount} people</span>
               </div>
+              {routeStops.length > 0 && <RouteStrip stops={routeStops} onJump={jumpTo} onClear={() => setFocus(null)} />}
               {view === 'chart' ? (
-                <TreeView tree={tree} collapsed={collapsed} onToggle={toggleNode} focus={focus} dataKey={dataKey} svgRef={svgRef} apiRef={treeApi} />
+                <TreeView tree={tree} collapsed={collapsed} onToggle={toggleNode} focus={focus} dataKey={dataKey} svgRef={svgRef} apiRef={treeApi} byKey={byKey} activeLine={activeLine} />
               ) : (
-                <ListView tree={tree} collapsed={collapsed} onToggle={toggleNode} focus={focus} />
+                <ListView tree={tree} collapsed={collapsed} onToggle={toggleNode} focus={focus} byKey={byKey} activeLine={activeLine} />
               )}
+              <p className="chart-hint">
+                {view === 'chart' ? 'Drag to pan, scroll or pinch to zoom, select a manager to open or close their branch. ' : 'Use the station buttons to open or close a branch. '}
+                Keys: <kbd>/</kbd> search{view === 'chart' && <>, <kbd>F</kbd> fit, <kbd>+</kbd> <kbd>−</kbd> zoom</>}.
+              </p>
             </section>
           </>
         )}
       </main>
 
       <footer className="app-footer">
-        Spanscope <span className="version">v{APP_VERSION}</span> · Runs entirely in your browser · Works offline once loaded ·{' '}
-        <a href={REPO_URL}>Source on GitHub</a> ·{' '}
-        <a href={`${REPO_URL}/blob/main/CHANGELOG.md`}>Changelog</a>
+        <span>
+          Spanscope <span className="version">v{APP_VERSION}</span> · Runs entirely in your browser · Works offline once loaded
+        </span>
+        <span className="links">
+          <a href={REPO_URL}>Source on GitHub</a>
+          <a href={`${REPO_URL}/blob/main/CHANGELOG.md`}>Changelog</a>
+        </span>
         <StudioCredit />
       </footer>
 
       <ConfirmDialog
         open={confirmReset}
         title="Reset all data?"
-        message="This clears the loaded roster, your column mapping, span settings, and any locally saved session from this browser. This cannot be undone."
+        message="This clears the loaded roster, your column matches, span rules, and any locally saved session from this browser. It cannot be undone; export a session first if you want to keep a copy."
         confirmLabel="Reset everything"
         onConfirm={doReset}
         onCancel={() => setConfirmReset(false)}

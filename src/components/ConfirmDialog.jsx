@@ -12,11 +12,13 @@ export default function ConfirmDialog({ open, title, message, confirmLabel = 'Co
 
   return (
     <dialog ref={ref} aria-labelledby="confirm-title" aria-describedby="confirm-msg" onCancel={(e) => { e.preventDefault(); onCancel(); }}>
-      <h2 id="confirm-title">{title}</h2>
-      <p id="confirm-msg">{message}</p>
-      <div className="row" style={{ justifyContent: 'flex-end' }}>
-        <button type="button" onClick={onCancel} autoFocus>Cancel</button>
-        <button type="button" className="btn-danger" onClick={onConfirm}>{confirmLabel}</button>
+      <div className="dialog-body">
+        <h2 id="confirm-title">{title}</h2>
+        <p id="confirm-msg">{message}</p>
+        <div className="row" style={{ justifyContent: 'flex-end', marginTop: '1rem' }}>
+          <button type="button" onClick={onCancel} autoFocus>Cancel</button>
+          <button type="button" className="btn-danger" onClick={onConfirm}>{confirmLabel}</button>
+        </div>
       </div>
     </dialog>
   );

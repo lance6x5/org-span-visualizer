@@ -8,7 +8,7 @@ A **Silverlight DevTech** project · © 2026 Silverlight DevTech. Source-availab
 
 More apps: https://lance6x5.github.io/
 
-Upload an org roster CSV and get an interactive org chart that flags spans of control that are too wide or too narrow.
+Upload an org roster CSV and see your org drawn as a transit map: managers are interchange stations, their teams are stops, every department runs on its own coloured line, and spans of control that are too wide or too narrow are flagged like crowded stations.
 
 **Live app:** https://lance6x5.github.io/org-span-visualizer/
 
@@ -19,8 +19,10 @@ Upload an org roster CSV and get an interactive org chart that flags spans of co
 - **CSV input**: drag and drop or file picker, parsed locally with PapaParse. Includes a downloadable 40-person sample CSV.
 - **Column mapping**: map your own headers to `employee_id`, `name`, `title`, `manager_id` (required) and `department`, `location`, `employment_type` (optional). Common names are auto-detected.
 - **Validation**: a "Data issues" panel reports missing managers, multiple roots, circular reporting chains, duplicate IDs, and blank IDs. Bad data is repaired (cycles broken, orphans promoted) rather than crashing the app.
-- **Span rules**: configurable thresholds (default: too narrow < 4, too wide > 10) and an option to count or exclude contractors. Managers are colored green (healthy), amber (narrow), or red (wide).
-- **Visualization**: collapsible, zoomable, pannable d3 tree. Each node shows name, title, direct-report count, and total org size. Search to find and focus on a person. Toggle between the tree and a compact list view.
+- **Span rules**: configurable thresholds (default: too narrow < 4, too wide > 10) and an option to count or exclude contractors. Too-wide managers get a red ring and a WIDE tag, too-narrow ones a dashed amber ring and a NARROW tag.
+- **Transit map**: collapsible, zoomable, pannable map with lines at 90 and 45 degrees (d3-zoom). Each station shows name, title, department bullet, direct-report count and total org size; individual contributors are stacked as stops under their manager. Toggle between the map and a compact list view.
+- **Line key**: every department as a line with headcount, average span and alerts; select one to pick it out on the map and list.
+- **Search and route**: find a person (press `/`), and a route strip shows their reporting chain from the top as stations you can jump between. `F` fits the map, `+`/`-` zoom.
 - **Analytics**: headcount, managers, layers, average and median span, flagged managers sorted by severity (click to jump), and a span histogram.
 - **Export**: flagged managers as CSV or TSV (plus "Copy for Excel"), the current chart view as PNG or SVG, and the whole session as JSON (re-importable).
 - **Reset all data** with a confirmation step.
@@ -78,9 +80,10 @@ The Vite `base` is set to `/org-span-visualizer/`. If you fork under a different
 ```
 src/
   App.jsx                 app state, routing, data menu
-  components/             UploadView, MappingView, TreeView (d3), ListView,
-                          SearchBox, Panels (settings/analytics/issues),
-                          Histogram, ConfirmDialog
+  components/             UploadView, MappingView, TreeView (transit map), ListView,
+                          SearchBox, RouteStrip, Panels (settings/lines/analytics/issues),
+                          Histogram, ConfirmDialog, Icon
+  fonts/                  Rethink Sans (self-hosted, see THIRD-PARTY-NOTICES.md)
   lib/
     org.js                validation, tree building, span metrics (pure, tested)
     csv.js                PapaParse wrapper, column guessing, CSV/TSV export
@@ -88,6 +91,7 @@ src/
     storage.js            opt-in IndexedDB session + localStorage prefs
     download.js           Blob downloads, SVG/PNG chart export
     sample.js             embedded sample roster
+    lines.js              department lines, transit layout and routing (pure, tested)
     useHashRoute.js       hash routing (#/chart, #/list, #/map)
     feedback.js           pre-filled GitHub issue URLs (no API calls)
 scripts/gen-icons.mjs     regenerates logo + PWA icons (no dependencies)
@@ -102,7 +106,7 @@ Spanscope is **source-available**, not open source in the OSI sense. It is licen
 - **Commercial use needs a separate license:** this includes selling it, hosting it as a paid service, or using it inside a business product. Commercial licenses are available from Silverlight DevTech; to ask, open a [GitHub issue on this repo](https://github.com/lance6x5/org-span-visualizer/issues).
 - **Redistribution:** anyone who shares a copy must keep [LICENSE.md](LICENSE.md) and its `Required Notice:` line.
 
-Third-party dependencies keep their own licenses.
+Third-party dependencies keep their own licenses; bundled third-party files (the Rethink Sans font) are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
 ## Trademarks
 

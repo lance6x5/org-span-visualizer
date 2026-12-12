@@ -1,29 +1,34 @@
 import React, { useEffect, useRef } from 'react';
+import Icon from './Icon.jsx';
 import { buildIssueUrl } from '../lib/feedback.js';
 
 /**
  * "Feedback" disclosure with links that open a pre-filled GitHub issue form in
  * a new tab. Plain navigations only: no network requests are made by the app.
+ * Also closes any other open header menu, so only one is open at a time.
  */
 export default function FeedbackMenu() {
   const ref = useRef(null);
 
-  // Close on Escape or when clicking outside.
+  // Close header menus on Escape or when clicking outside.
   useEffect(() => {
-    const el = ref.current;
+    const menus = () => [...document.querySelectorAll('.app-header details.menu')];
     const onKey = (e) => {
-      if (e.key === 'Escape' && el.open) {
-        el.open = false;
-        el.querySelector('summary').focus();
+      if (e.key !== 'Escape') return;
+      for (const m of menus()) {
+        if (m.open) {
+          m.open = false;
+          m.querySelector('summary').focus();
+        }
       }
     };
     const onDoc = (e) => {
-      if (el.open && !el.contains(e.target)) el.open = false;
+      for (const m of menus()) if (m.open && !m.contains(e.target)) m.open = false;
     };
-    el.addEventListener('keydown', onKey);
+    document.addEventListener('keydown', onKey);
     document.addEventListener('click', onDoc);
     return () => {
-      el.removeEventListener('keydown', onKey);
+      document.removeEventListener('keydown', onKey);
       document.removeEventListener('click', onDoc);
     };
   }, []);
@@ -33,16 +38,20 @@ export default function FeedbackMenu() {
   };
 
   return (
-    <details className="feedback" ref={ref}>
-      <summary className="btn btn-small" aria-label="Feedback: report a bug or request a feature">Feedback</summary>
-      <div className="feedback-menu">
+    <details className="menu" ref={ref}>
+      <summary className="btn" aria-label="Feedback: report a bug or request a feature">
+        <Icon name="message" />
+        <span>Feedback</span>
+        <Icon name="chevron" className="chev" />
+      </summary>
+      <div className="menu-panel">
         <a href={buildIssueUrl('bug')} target="_blank" rel="noopener noreferrer" onClick={close}>
           Report a bug
         </a>
         <a href={buildIssueUrl('feature')} target="_blank" rel="noopener noreferrer" onClick={close}>
           Request a feature
         </a>
-        <p className="muted small">Opens GitHub — a free GitHub account is required. Don't include personal data.</p>
+        <p>Opens GitHub in a new tab; a free GitHub account is required. Don't include personal data.</p>
       </div>
     </details>
   );

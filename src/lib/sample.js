@@ -7,7 +7,7 @@
 const ROWS = [
   ['E001', 'Ava Chen', 'Chief Executive Officer', '', 'Executive', 'Austin', 'FTE'],
   ['E002', 'Marcus Webb', 'Chief Technology Officer', 'E001', 'Engineering', 'Austin', 'FTE'],
-  ['E003', 'Priya Natarajan', 'Chief Financial Officer', 'E001', 'Finance', 'Chicago', 'FTE'],
+  ['E003', 'Priya Nathan', 'Chief Financial Officer', 'E001', 'Finance', 'Chicago', 'FTE'],
   ['E004', 'Diego Alvarez', 'Chief Operating Officer', 'E001', 'Operations', 'Denver', 'FTE'],
   ['E005', 'Hannah Okafor', 'VP, Sales', 'E001', 'Sales', 'Chicago', 'FTE'],
   ['E006', 'Liam Foster', 'Staff Engineer', 'E002', 'Engineering', 'Austin', 'FTE'],
